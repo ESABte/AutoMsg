@@ -1,0 +1,2 @@
+# AutoMsg
+discord.gg/automsg
