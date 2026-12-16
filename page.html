@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>AutoMsg</title>
+<link rel="icon" href="/logo.webp">
+<style>
+/* Colors come from the banner: gold letters, electric blue, night blue. */
+:root{color-scheme:dark;--bg:#0c0e16;--side:#11141f;--glass:#14182599;--raise:#191d2b;--line:#252a3b;--text:#eef0f6;--soft:#9ba2b5;
+--gold:#ffc81e;--gold-edge:#a86b00;--blue:#4d6bff;--teal:#1fb8a0;--pink:#f0558f;--ok:#45d483;--bad:#ff6b6b}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;display:grid;grid-template-columns:256px minmax(0,1fr);background:var(--bg);color:var(--text);font:15px/1.4 "Segoe UI",system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+h1,h2,#send,.count{font-family:Bahnschrift,"Segoe UI",sans-serif}
+h1{font-size:24px;font-weight:600;margin:0}h2{font-size:18px;font-weight:600;margin:0}p{margin:0;color:var(--soft)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* sidebar */
+#snow{position:fixed;inset:0;z-index:-1}#flake[aria-pressed=true]{color:#a9c4ff}
+aside{display:flex;flex-direction:column;min-height:0;background:var(--glass);border-right:1px solid var(--line)}
+aside>img{display:block;width:100%;aspect-ratio:2.5;border-bottom:1px solid var(--line)}
+nav{padding:14px 10px;display:grid;gap:2px}
+nav button{display:flex;align-items:center;gap:12px;height:46px;padding:0 10px;border-radius:8px;font-weight:600;color:var(--soft);text-align:left}
+nav i{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:var(--tone);color:#0c0e16}
+nav i svg{width:17px;height:17px;stroke-width:2.3}
+nav b{margin-left:auto;font-weight:600;font-size:13px}
+nav button:hover{background:#171b29;color:var(--text)}nav [aria-current=page]{background:#20263a!important;color:var(--text)}
+#next{margin:auto 10px 10px;padding:11px 12px;border-radius:8px;background:var(--raise);font-size:13px;color:var(--soft);text-align:left}
+#next strong{display:block;color:var(--text);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer{margin-top:auto;display:flex;align-items:center;gap:6px;padding:10px;border-top:1px solid var(--line)}
+#next:not([hidden])+footer{margin-top:0}
+#discord{width:42px;height:42px;display:grid;place-items:center;border-radius:8px;color:var(--soft);transition:color .12s,background .12s}
+#discord svg{width:25px;height:25px;fill:currentColor;stroke:none}
+#discord:hover,#discord:focus-visible{color:#8794ff;background:#5865f22b}
+#bot{flex:1;min-width:0;height:42px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;text-align:left}
+#bot:hover{background:#171b29}#bot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bot::before{content:"";width:9px;height:9px;border-radius:50%;flex:none;background:var(--gold)}
+#bot{position:relative}#bot img{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none}
+#bot:has(img:not([hidden]))::before{position:absolute;left:30px;bottom:3px;width:14px;height:14px;border:3px solid var(--side)}
+#bot.ok::before{background:var(--ok)}#bot.bad::before{background:var(--bad)}
+
+/* pages */
+main{min-width:0;height:100vh}
+main>section{height:100%;display:flex;flex-direction:column;min-height:0}
+.page{padding:30px 36px;overflow:auto;gap:22px}.page>*{max-width:820px;width:100%;flex:none}
+.page header p{margin-top:5px}
+[inert]{opacity:.6}
+.field{background:#080a11;border:1px solid var(--line);border-radius:8px;height:42px;padding:0 12px;min-width:0}
+.field:hover{border-color:#39405a}.field::placeholder,#text::placeholder{color:#7d8498}
+.row{display:flex;gap:8px;align-items:center}.row>.field{flex:1}
+.button{height:42px;padding:0 16px;border-radius:8px;display:inline-flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap;background:var(--raise);border:1px solid #333a50}
+.button:hover{background:#232940;border-color:#465074}
+.button.blue{background:var(--blue);border-color:var(--blue);color:#fff}.button.blue:hover{background:#627cff}
+.button.low{height:34px;padding:0 12px;font-size:13px}.button svg{width:16px;height:16px}
+.icon{width:34px;height:34px;border-radius:7px;display:grid;place-items:center;color:var(--soft);flex:none}
+.icon:hover{background:var(--raise);color:var(--text)}.icon.del:hover{background:#ff6b6b22;color:var(--bad)}
+.icon.trash{background:#d93a3a;color:#fff}.icon.trash:hover{background:#f04f4f;color:#fff}
+.hint{font-size:13px;color:var(--bad);min-height:19px}.hint.ok{color:var(--ok)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.list li:last-child{border-bottom:1px solid var(--line)}
+.list .what{flex:1;min-width:0}.list b,.list small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list b{font-weight:600}.list small{color:var(--soft);font-size:12.5px}.list small.ok{color:var(--ok)}.list small.bad{color:var(--bad);white-space:normal}
+
+/* message */
+#message>div:first-child{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 350px}
+#composer{display:flex;flex-direction:column;min-height:0;padding:26px 30px 16px}
+#composer.over{box-shadow:inset 0 0 0 2px var(--gold)}
+#text{flex:1;min-height:90px;margin:16px 0;resize:none;border:0;outline:0;background:none;font-size:18px;line-height:1.5}
+#images{display:flex;flex-wrap:wrap;gap:12px}#images:not(:empty){padding:4px 0 16px}
+#images div{position:relative}#images img{width:92px;height:92px;object-fit:cover;border-radius:8px;display:block}
+#images button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;background:var(--bad);color:#1d0606;border:3px solid var(--bg);display:grid;place-items:center}
+#images svg{width:11px;height:11px;stroke-width:3.5}
+.tools{display:flex;align-items:center;gap:14px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
+#count{margin-left:auto}#count.bad{color:var(--bad)}
+#channels{display:flex;flex-direction:column;gap:12px;min-height:0;padding:26px 20px 0;background:var(--glass);border-left:1px solid var(--line)}
+#channels .top{display:flex;align-items:center;justify-content:space-between}
+#channels .hint:empty{display:none}
+#list{overflow:auto;flex:1}#list li{padding:9px 0}#list .hash{color:var(--blue);font:600 20px Bahnschrift,sans-serif;width:18px;text-align:center}
+#bar{display:flex;align-items:center;gap:20px;padding:16px 20px 20px 30px;background:var(--glass);border-top:1px solid var(--line)}
+#sendHint{flex:1}#preview{height:54px}
+/* same thick gold letters as the banner: the button sinks when you press it */
+#send{min-width:310px;height:54px;padding:0 26px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:21px;font-weight:700;color:#2a1a00;background:var(--gold);box-shadow:0 5px 0 var(--gold-edge);transition:transform .07s,box-shadow .07s}
+#send svg{width:21px;height:21px;stroke-width:2.5}#send:hover:enabled{background:#ffd650}
+#send:active:enabled{transform:translateY(4px);box-shadow:0 1px 0 var(--gold-edge)}#send:disabled{cursor:wait;background:#c9a342}
+
+/* schedule */
+#schedule header{display:flex;align-items:center;justify-content:space-between;gap:20px}
+#addSchedule{display:flex;flex-wrap:wrap;align-items:center;gap:9px;font-size:17px}
+#addSchedule.bad{outline:2px solid var(--bad);outline-offset:10px;border-radius:4px}#addSchedule .field{font-size:15px}#addSchedule select{min-width:120px;max-width:260px}#amount{width:84px}
+.switch{width:42px;height:24px;border-radius:12px;background:#333a50;flex:none;position:relative;margin-right:8px}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:16px;height:16px;border-radius:50%;background:#c3c8d6;transition:left .12s}
+.switch[aria-checked=true]{background:var(--ok)}.switch[aria-checked=true]::after{left:22px;background:#06250f}
+.when{text-align:right;font-size:13px;color:var(--soft);white-space:nowrap}.when b{font-size:15px;color:var(--text)}
+
+#token::-ms-reveal{display:none}
+dialog{width:min(540px,90vw);max-height:85vh;overflow:auto;color:var(--text);background:var(--side);border:1px solid #39405a;border-radius:10px;padding:24px}
+dialog::backdrop{background:#05060bd0}dialog h3{font-size:13px;font-weight:600;color:var(--soft);margin:18px 0 8px}
+/* Discord's own colors: this box shows what people will see */
+.post{display:flex;gap:14px;margin-top:16px;padding:16px;border-radius:8px;background:#313338;color:#dbdee1}
+.post>i{overflow:hidden;width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;background:#5865f2;color:#fff}
+.post>i svg{width:24px;height:24px;fill:currentColor;stroke:none}.post>div{min-width:0;flex:1}
+.post small{color:#a3a8b1;font-size:12px}.post small.app{background:#5865f2;color:#fff;border-radius:3px;padding:1px 5px;margin:0 6px;font-size:11px;font-weight:600}
+#seeText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.375}#seeText div{min-height:1.375em}
+#seeText .h1{font-size:24px;font-weight:700}#seeText .h2{font-size:20px;font-weight:700}#seeText .h3{font-size:16px;font-weight:700}
+#seeText .sub{font-size:13px;color:#a3a8b1}#seeText .quote{border-left:4px solid #4e5058;padding-left:12px}#seeText .item{padding-left:20px}#seeText .item::before{content:"\2022";margin:0 8px 0 -16px}
+#seeText code,#seeText pre{background:#1e1f22;border-radius:4px;padding:2px 4px;font:13.5px Consolas,monospace}#seeText pre{margin:6px 0;padding:8px;white-space:pre-wrap}
+#seeText .link{color:#4fb3ff}#seeText .spoiler{background:#1e1f22;color:transparent;border-radius:4px}#seeText .spoiler:hover{color:inherit}
+#seeImages{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}#seeImages:empty{display:none}#seeImages:has(:nth-child(3)){grid-template-columns:1fr 1fr 1fr}
+#seeImages img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+#seeImages img:only-child{grid-column:1/-1;width:auto;max-width:100%;max-height:300px;aspect-ratio:auto}
+dialog .row{justify-content:flex-end;margin-top:22px}
+@media(max-width:940px){body{grid-template-columns:200px minmax(0,1fr)}#message>div:first-child{grid-template-columns:minmax(0,1fr) 270px}#send{min-width:220px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<svg hidden><defs>
+<symbol viewBox="0 0 24 24" id="i-plane"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-mark"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-key"><circle cx="7.5" cy="15.5" r="5"/><path d="m11 12 10-10M16 7l3 3"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-image"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-tick"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-plus"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-cross"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-trash"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-flake"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-pen"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-open"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-shut"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM3 3l18 18"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-discord"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.009c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.086-2.157-2.419s.955-2.419 2.157-2.419c1.21 0 2.176 1.095 2.157 2.419 0 1.333-.956 2.419-2.157 2.419zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419s.955-2.419 2.157-2.419c1.21 0 2.176 1.095 2.157 2.419 0 1.333-.946 2.419-2.157 2.419z"/></symbol>
+</defs></svg>
+
+<aside>
+<img src="/banner.webp" alt="AutoMsg">
+<nav aria-label="Menu">
+<button data-tab="message" style="--tone:var(--gold)"><i><svg><use href="#i-plane"/></svg></i>Message</button>
+<button data-tab="presets" style="--tone:var(--teal)"><i><svg><use href="#i-mark"/></svg></i>Presets<b id="presetCount"></b></button>
+<button data-tab="schedule" style="--tone:#7d93ff"><i><svg><use href="#i-clock"/></svg></i>Schedule<b id="scheduleCount"></b></button>
+<button data-tab="access" style="--tone:var(--pink)"><i><svg><use href="#i-key"/></svg></i>Token</button>
+</nav>
+<button id="next" hidden><span id="nextWhen"></span><strong id="nextName"></strong></button>
+<footer>
+<button id="discord" aria-label="Copy and open our Discord" title="{{INVITE}}"><svg><use href="#i-discord"/></svg></button>
+<button id="bot" aria-live="polite"><img id="botPic" alt="" hidden><span id="botText"></span></button>
+<button class="icon" id="flake" aria-pressed="true" aria-label="Snow" title="Snow on / off"><svg><use href="#i-flake"/></svg></button>
+</footer>
+</aside>
+
+<main>
+<section id="message">
+<div>
+<div id="composer">
+<h1>New message</h1>
+<textarea id="text" aria-label="Message" placeholder="yo yo boy"></textarea>
+<div id="images"></div>
+<div class="hint" id="imageHint" role="alert"></div>
+<div class="tools"><button class="button low" id="pick"><svg><use href="#i-image"/></svg>Add images</button><span id="drop"></span><span class="count" id="count"></span></div>
+<input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+</div>
+<div id="channels">
+<div class="top"><h2>Channels</h2><button class="button low" id="check"><svg><use href="#i-tick"/></svg>Check all</button></div>
+<form class="row" id="add"><input class="field" id="link" aria-label="Channel link or ID" placeholder="Channel link or ID" autocomplete="off">
+<button class="button blue" style="padding:0 13px" aria-label="Check and add channel" title="Check and add channel"><svg><use href="#i-plus"/></svg></button></form>
+<div class="hint" id="linkHint" role="alert"></div>
+<ul class="list" id="list" aria-live="polite"></ul>
+</div>
+</div>
+<div id="bar"><div class="hint" id="sendHint" role="alert"></div><button class="button" id="preview"><svg><use href="#i-open"/></svg>Preview</button><button id="send"><svg><use href="#i-plane"/></svg><span id="sendText"></span></button></div>
+</section>
+
+<section class="page" id="presets" hidden>
+<header><h1>Presets</h1><p>A preset keeps your message, channels and images. Never the token.</p></header>
+<div><form class="row" id="savePreset"><input class="field" id="presetName" aria-label="Preset name" placeholder="Name for what is in the Message tab now" maxlength="40" autocomplete="off">
+<button class="button blue">Save preset</button></form>
+<div class="hint" id="presetHint" role="status" style="margin-top:8px"></div></div>
+<ul class="list" id="presetList"></ul>
+</section>
+
+<section class="page" id="schedule" hidden>
+<header><div><h1>Schedule</h1><p>Keep the app open, minimized is fine. When it is closed or the PC sleeps, nothing is sent.</p></div>
+<button class="button blue" id="newSchedule" ><svg><use href="#i-plus"/></svg>New schedule</button></header>
+<div><form id="addSchedule" hidden>Send <select class="field" id="which" aria-label="Preset"></select>
+<select class="field" id="mode" aria-label="How often"><option value="every">every</option><option value="daily">every day at</option><option value="once">once, on</option></select>
+<input class="field" id="amount" type="number" min="1" step="1" value="1" aria-label="How many">
+<select class="field" id="unit" aria-label="Unit"><option value="60">hours</option><option value="1">minutes</option></select>
+<input class="field" id="clock" type="time" value="18:00" aria-label="Time" hidden>
+<input class="field" id="date" type="datetime-local" aria-label="Date and time" hidden>
+<button class="button blue">Create</button><button class="button" type="button" id="cancelSchedule">Cancel</button></form>
+<div class="hint" id="scheduleHint" role="status" style="margin-top:18px"></div></div>
+<ul class="list" id="scheduleList"></ul>
+</section>
+
+<section class="page" id="access" hidden>
+<header><h1>Discord account token</h1><p>Never show it to anyone. The app forgets it when you close it.</p></header>
+<div><div class="row"><input class="field" id="token" type="password" aria-label="Discord account token" autocomplete="off" spellcheck="false" placeholder="Paste the token here">
+<button class="button" style="padding:0 12px" id="eye" aria-label="Show token" title="Show token"><svg><use href="#i-shut"/></svg></button>
+<button class="button blue" id="checkToken">Check token</button></div>
+<div class="hint" id="tokenHint" role="status" style="margin-top:8px"></div></div>
+</section>
+</main>
+
+<dialog id="see" aria-labelledby="seeName"><h2 id="seeName"></h2>
+<div class="post"><i id="seePic"></i><div><b id="seeBot"></b><small class="app">APP</small><small id="seeTime"></small>
+<div id="seeText"></div><div id="seeImages"></div></div></div>
+<h3 id="seeCount"></h3><ul class="list" id="seeChannels"></ul>
+<div class="row"><button class="button" id="seeClose">Close</button><button class="button blue" id="seeGo"></button></div></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), {textContent: text, className: cls});
+const icon = name => { const t = el("template"); t.innerHTML = `<svg><use href="#i-${name}"/></svg>`; return t.content; };
+const iconButton = (name, label, act, cls = "") => {
+  const b = el("button", "", "icon " + cls);
+  b.append(icon(name)); b.ariaLabel = b.title = label; b.onclick = act;
+  return b;
+};
+const what = (title, ...lines) => { const d = el("div", "", "what"); d.append(el("b", title), ...lines); return d; };
+const hint = (id, text, ok = false) => { $(id).textContent = text; $(id).classList.toggle("ok", ok); };
+const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// Discord's limits for one message; discord_send.pyw has the same ones.
+const MAX_TEXT = 2000, MAX_IMAGES = 10, MB = 1024 * 1024, MAX_IMAGE = 20 * MB, MAX_TOTAL = 24 * MB;
+const IMAGES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+// status[id] = {cls, text, sent: got the current message, check: comes from a check}
+let channels = [], images = [], presets = [], schedules = [], status = {};
+let tokenState = "", bot = null, busy = false, unsaved = false;
+
+function channelId(text) {
+  const m = /^(?:https:\/\/(?:\w+\.)?discord\.com\/channels\/\d+\/)?(\d{17,20})(?:\/\d*)?$/.exec(text.trim());
+  return m && m[1];
+}
+console.assert(channelId(" https://discord.com/channels/123456789012345678/876543210987654321 ") === "876543210987654321", "link");
+console.assert(channelId("876543210987654321") && !channelId("hello") && !channelId("https://evil.com/channels/1/876543210987654321"), "id");
+
+async function call(path, headers = {}, body, method = "POST") {
+  try { return await (await fetch(path, {method, headers: {"X-Local": "1", ...headers}, body})).json(); }
+  catch { return {error: "App closed, start it again"}; }
+}
+
+// ---------- shared
+
+// After a failure, do not send again to channels that already got the message.
+const left = () => channels.filter(c => !status[c.id]?.sent);
+
+function draw() {
+  $("list").replaceChildren(...channels.map(c => {
+    const li = el("li"), s = status[c.id];
+    li.append(el("span", "#", "hash"), what(c.name || "Channel", el("small", s ? s.text : c.id, s?.cls)),
+      iconButton("cross", "Remove " + (c.name || c.id), () => { channels = channels.filter(x => x !== c); save(); draw(); }, "del"));
+    li.title = c.id;
+    return li;
+  }));
+  if (!channels.length) $("list").append(el("p", "No channel yet. Paste a link, then press +."));
+  const n = $("text").value.length, rest = left().length;
+  $("count").textContent = `${n} / ${MAX_TEXT}`; $("count").classList.toggle("bad", n > MAX_TEXT);
+  $("drop").textContent = images.length ? `${images.length} / ${MAX_IMAGES}` : "or drop them here";
+  if (!busy) $("sendText").textContent = rest && rest < channels.length ? `Send to the rest (${rest})` : channels.length ? `Send to ${many(channels.length, "channel")}` : "Send";
+  $("botText").textContent = !$("token").value.trim() ? "No token" : {ok: bot?.name, bad: "Token refused"}[tokenState] || "Token not checked";
+  $("botPic").hidden = !bot;
+  if (bot && $("botPic").src !== bot.avatar) $("botPic").src = bot.avatar;
+  $("bot").className = tokenState;
+}
+// A new message makes "Sent" wrong, but a channel check stays true.
+function changed() {
+  status = Object.fromEntries(Object.entries(status).filter(([, s]) => s.check).map(([id, s]) => [id, {...s, sent: false}]));
+  unsaved = true; hint("sendHint", ""); draw();
+}
+async function save() {
+  unsaved = true;
+  if ((await call("/channels", {}, JSON.stringify(channels))).error) hint("linkHint", "Could not save the list on this PC.");
+}
+
+function tab(name) {
+  for (const b of document.querySelectorAll("[data-tab]")) {
+    const on = b.dataset.tab === name;
+    $(b.dataset.tab).hidden = !on;
+    on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  }
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => tab(b.dataset.tab));
+$("bot").onclick = () => tab("access");
+$("next").onclick = () => tab("schedule");
+
+function lock(on) {
+  busy = $("send").disabled = $("preview").disabled = on;
+  for (const id of ["composer", "channels", "access", "presets", "schedule"]) $(id).inert = on;
+  draw();
+}
+
+// ---------- token
+
+function needToken() {
+  const token = $("token").value.trim();
+  if (/^[\w.-]+$/.test(token)) return token;
+  tab("access"); hint("tokenHint", "Put your Discord account token here first."); $("token").focus();
+}
+$("botPic").onerror = () => { $("botPic").hidden = true; };
+// A check that returns the bot proves the token, even when the channel is bad.
+function tokenResult(r) {
+  if (r.bot) { tokenState = "ok"; bot = r.bot; }
+  else if (r.error === "Token refused") { tokenState = "bad"; bot = null; }
+}
+async function checkToken() {
+  const token = needToken();
+  if (!token) return false;
+  lock(true); hint("tokenHint", "Checking...", true);
+  const r = await call("/check", {"X-Token": token});
+  tokenState = ""; bot = null; tokenResult(r);
+  hint("tokenHint", r.error || `Works. Your account is ${bot.name}.`, !r.error);
+  lock(false);
+  return !r.error;
+}
+$("checkToken").onclick = checkToken;
+$("token").oninput = () => {
+  status = {}; tokenState = ""; bot = null; hint("tokenHint", ""); draw();
+  call("/forget");  // schedules wait until the new token is checked
+};
+$("token").onkeydown = e => { if (e.key === "Enter") checkToken(); };
+$("eye").onclick = () => {
+  const show = $("token").type === "password";
+  $("token").type = show ? "text" : "password";
+  $("eye").replaceChildren(icon(show ? "open" : "shut"));
+  $("eye").ariaLabel = $("eye").title = show ? "Hide token" : "Show token";
+};
+
+// ---------- channels
+
+// Checked before it enters the list. The name comes from Discord.
+$("add").onsubmit = async e => {
+  e.preventDefault();
+  const id = channelId($("link").value);
+  hint("linkHint", !id ? "Wrong link or ID." : channels.some(c => c.id === id) ? "Already in the list." : "");
+  if ($("linkHint").textContent) return $("link").focus();
+  const token = needToken();
+  if (!token) return;
+  lock(true); hint("linkHint", "Checking...", true);
+  const r = await call("/check", {"X-Token": token, "X-Channel": id});
+  tokenResult(r);
+  hint("linkHint", r.error ? "Not added: " + r.error + "." : "");
+  if (!r.error) {
+    channels.push({id, name: r.name || ""});
+    status[id] = {cls: "ok", text: "Works", check: true};
+    $("add").reset(); await save();
+  }
+  lock(false); $("link").focus();
+};
+
+$("check").onclick = async () => {
+  if (!channels.length) return hint("linkHint", "Add a channel first.");
+  const token = needToken();
+  if (!token) return;
+  let named = false;
+  hint("linkHint", ""); lock(true);
+  for (const c of channels) {
+    const sent = status[c.id]?.sent;
+    status[c.id] = {cls: "", text: "Checking...", sent}; draw();
+    const r = await call("/check", {"X-Token": token, "X-Channel": c.id, "X-Images": images.length ? "1" : ""});
+    status[c.id] = {cls: r.error ? "bad" : "ok", text: r.error || "Works", check: true, sent};
+    if (r.name && r.name !== c.name) { c.name = r.name; named = true; }
+    tokenResult(r);
+    if (tokenState === "bad") break;
+  }
+  if (named) await save();
+  lock(false);
+};
+
+// ---------- images
+
+function addImages(files) {
+  hint("imageHint", "");
+  for (const f of files) {
+    if (!IMAGES.includes(f.type)) hint("imageHint", "Images only: PNG, JPG, GIF, WEBP.");
+    else if (f.size > MAX_IMAGE) hint("imageHint", "Image too big: 20 MB max.");
+    else if (images.length >= MAX_IMAGES) hint("imageHint", "10 images max per message.");
+    else if (images.reduce((sum, im) => sum + im.file.size, f.size) > MAX_TOTAL) hint("imageHint", "Too big together: 24 MB max per message.");
+    else images.push({file: f, url: URL.createObjectURL(f)});
+  }
+  drawImages();
+}
+function drawImages() {
+  $("images").replaceChildren(...images.map(im => {
+    const box = el("div"), img = el("img"), del = el("button");
+    img.src = im.url; img.alt = im.file.name; del.append(icon("cross")); del.ariaLabel = del.title = "Remove " + im.file.name;
+    del.onclick = () => { URL.revokeObjectURL(im.url); images = images.filter(x => x !== im); drawImages(); };
+    box.append(img, del);
+    return box;
+  }));
+  status = {};  // the right to send images is part of the check
+  changed();
+}
+$("pick").onclick = () => $("file").click();
+$("file").onchange = () => { addImages($("file").files); $("file").value = ""; };
+addEventListener("dragover", e => { e.preventDefault(); $("composer").classList.add("over"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) $("composer").classList.remove("over"); });
+addEventListener("drop", e => {
+  e.preventDefault(); $("composer").classList.remove("over");
+  if (!busy && e.dataTransfer.files.length) { tab("message"); addImages(e.dataTransfer.files); }
+});
+$("text").oninput = changed;
+
+// ---------- preview
+
+// shortcut: the common Discord styles, one line at a time; mentions and server emojis stay as typed.
+const INLINE = /`([^`]+)`|\*\*(.+?)\*\*(?!\*)|__(.+?)__(?!_)|~~(.+?)~~|\|\|(.+?)\|\||\*(?=\S)(.+?)(?<=\S)\*|(?<!\w)_(.+?)_(?!\w)|\[([^\]]+)\]\(https?:\/\/[^\s)]+\)|(https?:\/\/[^\s<]+)/g;
+const TAGS = [["code"], ["b"], ["u"], ["s"], ["span", "spoiler"], ["i"], ["i"], ["span", "link"], ["span", "link"]];
+const LINES = {"#": "h1", "##": "h2", "###": "h3", "-#": "sub", ">": "quote", "-": "item", "*": "item"};
+function inline(text, box) {
+  let end = 0;
+  for (const m of text.matchAll(INLINE)) {
+    const i = m.slice(1).findIndex(x => x !== undefined), [tag, cls] = TAGS[i], node = el(tag, "", cls);
+    if (tag === "code" || i === 8) node.textContent = m[i + 1]; else inline(m[i + 1], node);
+    box.append(text.slice(end, m.index), node);
+    end = m.index + m[0].length;
+  }
+  box.append(text.slice(end));
+  return box;
+}
+function discordText(text) {
+  return text.split(/\n?```(?:\w+\n|\n)?([^]+?)\n?```\n?/).flatMap((part, i) => i % 2 ? [el("pre", part)] : !part ? [] : part.split("\n").map(line => {
+    const m = /^(#{1,3}|-#|>|[-*]) +(.+)$/.exec(line);
+    return inline(m ? m[2] : line, el("div", "", m ? LINES[m[1]] : ""));
+  }));
+}
+const html = text => discordText(text).map(n => n.outerHTML).join("").replaceAll(' class=""', "");
+console.assert(html("***a*** snake_case_x <b>") === "<div><b><i>a</i></b> snake_case_x &lt;b&gt;</div>", "inline");
+console.assert(html("# T\n```js\n**x**\n```\n2 * 3 * 4") === '<div class="h1">T</div><pre>**x**</pre><div>2 * 3 * 4</div>', "lines");
+
+// pictures = [{src, alt}]. The button at the bottom does `act`.
+function see(title, text, list, pictures, label, act) {
+  $("seeName").textContent = title;
+  $("seeBot").textContent = bot?.name || "Your account";
+  $("seePic").replaceChildren(bot ? Object.assign(el("img"), {src: bot.avatar, alt: "", width: 40, height: 40}) : icon("discord"));
+  $("seeTime").textContent = "Today at " + clock(Date.now() / 1000);
+  $("seeText").replaceChildren(...discordText(text.trim()));
+  $("seeImages").replaceChildren(...pictures.map(p => Object.assign(el("img"), p)));
+  $("seeCount").textContent = list.length ? "Goes to " + many(list.length, "channel") : "No channel yet";
+  $("seeChannels").replaceChildren(...list.map(c => { const li = el("li"); li.append(what("#" + (c.name || "channel"), el("small", c.id))); return li; }));
+  $("seeGo").textContent = label;
+  $("seeGo").onclick = () => { $("see").close(); act(); };
+  $("see").showModal();
+  $("see").scrollTop = 0;  // the focus on Close scrolls a long preview down
+}
+$("seeClose").onclick = () => $("see").close();
+$("preview").onclick = () => {
+  const text = $("text").value;
+  if (!text.trim() && !images.length) { hint("sendHint", "Add a message or an image."); return $("text").focus(); }
+  hint("sendHint", "");
+  // the same channels as the Send button: after a failure, only the rest
+  see("Preview", text, left().length ? left() : channels, images.map(im => ({src: im.url, alt: im.file.name})), $("sendText").textContent, () => $("send").click());
+};
+
+// ---------- presets
+
+const goodName = name => /^[\p{L}\p{N}_][\p{L}\p{N}_ -]{0,39}$/u.test(name);
+const NAME_HELP = "Use a name with letters, numbers, spaces or dashes.";
+const presetUrl = name => "/presets/" + encodeURIComponent(name);
+const dataUrl = file => new Promise((ok, no) => {
+  const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file);
+});
+async function listPresets() {
+  presets = await call("/presets", {}, undefined, "GET");
+  if (presets.error) { hint("presetHint", presets.error); presets = []; }
+  $("presetList").replaceChildren(...presets.map(name => {
+    const li = el("li"), label = what(name), load = el("button", "Load", "button low");
+    load.onclick = () => loadPreset(name); load.ariaLabel = "Load " + name;
+    li.append(label, iconButton("open", "Preview " + name, () => preview(name)), iconButton("pen", "Rename " + name, () => rename(name, label)), load,
+      iconButton("trash", "Delete " + name, async () => {
+        if (!confirm(`Delete the preset "${name}"?`)) return;
+        const r = await call(presetUrl(name), {}, undefined, "DELETE");
+        hint("presetHint", r.error || "Deleted.", !r.error); listPresets();
+      }, "trash"));
+    return li;
+  }));
+  if (!presets.length) $("presetList").append(el("p", "No preset yet. Write a message, then save it here."));
+  $("presetCount").textContent = presets.length || "";
+  const chosen = $("which").value;
+  $("which").replaceChildren(...presets.map(name => el("option", name)));
+  if (presets.includes(chosen)) $("which").value = chosen;
+}
+$("savePreset").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("presetName").value.trim();
+  if (!goodName(name)) return hint("presetHint", NAME_HELP);
+  const old = presets.find(p => p.toLowerCase() === name.toLowerCase());
+  if (old && !confirm(`Replace the preset "${old}"?`)) return;
+  lock(true);
+  let r;
+  try {
+    const pics = await Promise.all(images.map(async im => ({name: im.file.name, data: await dataUrl(im.file)})));
+    r = await call(presetUrl(old || name), {}, JSON.stringify({text: $("text").value, channels, images: pics}));
+  } catch { r = {error: "Could not read an image. Remove it and add it again."}; }
+  lock(false);
+  hint("presetHint", r.error || `"${old || name}" saved.`, !r.error);
+  if (!r.error) { unsaved = false; $("presetName").value = ""; listPresets(); }
+};
+// Enter saves the new name, Escape or leaving the field cancels.
+function rename(name, box) {
+  const input = el("input", "", "field"), old = [...box.childNodes];
+  input.value = name; input.maxLength = 40; input.ariaLabel = "New name"; input.style.width = "100%";
+  box.replaceChildren(input); input.select();
+  const cancel = () => { input.onblur = null; box.replaceChildren(...old); };
+  input.onblur = cancel;
+  input.onkeydown = async e => {
+    if (e.key === "Escape") return cancel();
+    if (e.key !== "Enter") return;
+    const next = input.value.trim();
+    if (next === name) return cancel();
+    if (!goodName(next)) return hint("presetHint", NAME_HELP);
+    const r = await call(presetUrl(name), {"X-Rename": encodeURIComponent(next)});
+    hint("presetHint", r.error || `Renamed to "${next}".`, !r.error);
+    if (!r.error) { await listPresets(); listSchedules(); }
+  };
+}
+async function preview(name) {
+  const p = await call(presetUrl(name), {}, undefined, "GET");
+  if (p.error) return hint("presetHint", p.error);
+  see(name, p.text, p.channels, p.images.filter(i => i.data.startsWith("data:image/")).map(i => ({src: i.data, alt: i.name})), "Load", () => loadPreset(name));
+}
+async function loadPreset(name) {
+  if (unsaved && !confirm("Replace the current message, channels and images?")) return;
+  lock(true);
+  const p = await call(presetUrl(name), {}, undefined, "GET");
+  try {
+    if (p.error) throw new Error(p.error);
+    const files = await Promise.all(p.images.filter(i => i.data.startsWith("data:image/")).map(async i => {
+      const blob = await (await fetch(i.data)).blob();
+      return new File([blob], i.name, {type: blob.type});
+    }));
+    images.forEach(im => URL.revokeObjectURL(im.url));
+    images = []; $("text").value = p.text; channels = p.channels.filter(c => channelId(c.id));
+    addImages(files); await save(); unsaved = false;
+    hint("presetHint", ""); tab("message");
+  } catch (e) { hint("presetHint", "Could not load it: " + e.message); }
+  lock(false);
+}
+
+// ---------- schedule (the app sends, this page only shows and edits)
+
+const clock = t => new Date(t * 1000).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+const day = t => new Date(t * 1000).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
+const moment = t => (day(t) === day(Date.now() / 1000) ? "" : day(t) + ", ") + clock(t);
+function until(t) {
+  const min = Math.ceil((t - Date.now() / 1000) / 60);
+  if (min <= 1) return "in a moment";
+  if (min < 60) return `in ${min} min`;
+  if (min < 1440) return `in ${Math.floor(min / 60)} h ${min % 60 ? min % 60 + " min" : ""}`.trim();
+  return "in " + many(Math.floor(min / 1440), "day");
+}
+function rule(s) {
+  if (s.mode === "daily") return "Every day at " + s.value;
+  if (s.mode === "once") { const t = new Date(s.value) / 1000; return `Once, ${day(t)} at ${clock(t)}`; }
+  if (s.value % 60) return `Every ${s.value} minutes`;
+  return s.value === 60 ? "Every hour" : `Every ${s.value / 60} hours`;
+}
+console.assert(rule({mode: "every", value: 60}) === "Every hour" && rule({mode: "every", value: 90}) === "Every 90 minutes" && rule({mode: "every", value: 120}) === "Every 2 hours", "rule");
+
+async function listSchedules() {
+  const r = await call("/schedules", {}, undefined, "GET");
+  if (r.error) return hint("scheduleHint", r.error);
+  schedules = r.list;
+  const active = schedules.filter(s => s.on).sort((a, b) => a.next - b.next);
+  $("scheduleCount").textContent = active.length || "";
+  $("next").hidden = !active.length;
+  if (active.length) {
+    $("nextName").textContent = active[0].preset;
+    $("nextWhen").textContent = r.token ? "Next send " + until(active[0].next) : "Waiting for a checked token";
+  }
+  const state = JSON.stringify([r, Math.floor(Date.now() / 60000)]);
+  if (state === listSchedules.shown) return;  // keep the focus where it is when nothing moved
+  listSchedules.shown = state;
+  $("scheduleList").replaceChildren(...schedules.map(s => {
+    const li = el("li"), sw = el("button", "", "switch"), when = el("div", "", "when");
+    sw.setAttribute("role", "switch"); sw.ariaChecked = s.on; sw.ariaLabel = `${s.preset}, ${rule(s)}`;
+    sw.onclick = () => edit(s, "POST");
+    when.append(el("b", s.on ? (r.token ? until(s.next) : "No token") : "Off"), s.on ? moment(s.next) : "");
+    li.append(sw, what(s.preset, el("small", rule(s)), ...(s.last ? [el("small", `${s.last} (${moment(s.at)})`, s.ok ? "ok" : "bad")] : [])), when,
+      iconButton("trash", "Delete this schedule of " + s.preset, () => confirm(`Delete this schedule of "${s.preset}"?`) && edit(s, "DELETE"), "trash"));
+    return li;
+  }));
+  if (!schedules.length) $("scheduleList").append(el("p", "Nothing planned yet. Press New schedule."));
+}
+async function edit(s, method) {
+  const r = await call("/schedules/" + s.id, {}, undefined, method);
+  hint("scheduleHint", r.error ? r.error + "." : ""); listSchedules();
+}
+function openForm(on) { $("addSchedule").hidden = !on; $("addSchedule").classList.remove("bad"); }
+$("newSchedule").onclick = () => {
+  const open = !$("addSchedule").hidden;
+  hint("scheduleHint", open ? "Finish this schedule first: press Create or Cancel." : presets.length ? "" : "Save a preset first, in the Presets tab.");
+  if (!presets.length) return;
+  if (open) $("addSchedule").classList.add("bad"); else openForm(true);
+  $("which").focus();
+};
+$("cancelSchedule").onclick = () => { openForm(false); hint("scheduleHint", ""); $("newSchedule").focus(); };
+$("mode").onchange = () => {
+  const mode = $("mode").value;
+  $("amount").hidden = $("unit").hidden = mode !== "every";
+  $("clock").hidden = mode !== "daily"; $("date").hidden = mode !== "once";
+};
+$("addSchedule").onsubmit = async e => {
+  e.preventDefault();
+  const mode = $("mode").value, preset = $("which").value;
+  const value = mode === "every" ? $("amount").valueAsNumber * $("unit").value : $(mode === "daily" ? "clock" : "date").value;
+  if (!value) return hint("scheduleHint", "Pick a time.");
+  if (tokenState !== "ok" && !await checkToken()) return tab("access");
+  const r = await call("/schedules", {}, JSON.stringify({preset, mode, value}));
+  hint("scheduleHint", r.error ? r.error + "." : "Planned.", !r.error); listSchedules();
+  if (!r.error) openForm(false);
+};
+
+// ---------- snow, behind everything
+
+const snow = $("snow"), pen = snow.getContext("2d");
+const flakes = Array.from({length: 90}, () => ({x: Math.random(), y: Math.random(), r: .8 + Math.random() * 2.2, sway: Math.random() * 6.3}));
+let lastFrame = 0;
+function fall(now) {
+  if (snow.hidden) return;
+  const seconds = Math.min(now - lastFrame, 50) / 1000;  // no jump after the window was minimized
+  lastFrame = now;
+  if (snow.width !== innerWidth || snow.height !== innerHeight) { snow.width = innerWidth; snow.height = innerHeight; }
+  pen.clearRect(0, 0, snow.width, snow.height);
+  pen.fillStyle = "#dfe8ff";
+  for (const f of flakes) {
+    f.y += seconds * (12 + f.r * 14) / snow.height;  // big flakes look closer, so they fall faster
+    if (f.y > 1.01) { f.y = -.01; f.x = Math.random(); }
+    pen.globalAlpha = .15 + f.r * .15;
+    pen.beginPath();
+    pen.arc(f.x * snow.width + Math.sin(now / 1800 + f.sway) * 12, f.y * snow.height, f.r, 0, 7);
+    pen.fill();
+  }
+  requestAnimationFrame(fall);
+}
+requestAnimationFrame(fall);
+// It also falls when Windows animations are off, so this button must stay.
+$("flake").onclick = () => {
+  snow.hidden = !snow.hidden; $("flake").ariaPressed = !snow.hidden;
+  if (!snow.hidden) requestAnimationFrame(fall);
+};
+
+// ---------- Discord link and send
+
+$("discord").onclick = async () => {
+  const r = await call("/discord");
+  $("botText").textContent = r.error ? "Could not open the link" : "Link copied";
+  setTimeout(draw, 2000);
+};
+
+$("send").onclick = async () => {
+  const text = $("text").value.trim();
+  const stop = (msg, id) => { hint("sendHint", msg); $(id).focus(); };
+  if (!text && !images.length) return stop("Add a message or an image.", "text");
+  if (text.length > MAX_TEXT) return stop("Message too long: 2000 characters max.", "text");
+  if (!channels.length) return stop("Add a channel.", "link");
+  hint("sendHint", "");
+  if (tokenState !== "ok" && !await checkToken()) return hint("sendHint", $("tokenHint").textContent);
+  const token = needToken();
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify({content: text}));
+  images.forEach((im, i) => form.append(`files[${i}]`, im.file));
+  const targets = left().length ? left() : channels;
+  if (targets === channels) status = {};
+  lock(true);
+  for (const [i, c] of targets.entries()) {
+    $("sendText").textContent = `Sending ${i + 1} / ${targets.length}`;
+    status[c.id] = {cls: "", text: "Sending..."}; draw();
+    const {error} = await call("/send", {"X-Token": token, "X-Channel": c.id}, form);
+    status[c.id] = error ? {cls: "bad", text: error} : {cls: "ok", text: "Sent", sent: true};
+    tokenResult({error});
+    if (tokenState === "bad") break;
+  }
+  lock(false);
+};
+
+tab("message"); draw(); listPresets(); listSchedules();
+setInterval(listSchedules, 5000);
+call("/channels", {}, undefined, "GET").then(list => { if (!list.error) channels = list; unsaved = channels.length > 0; draw(); });
+</script></body></html>
